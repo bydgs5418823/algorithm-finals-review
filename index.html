@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="《算法分析与设计》期末速成，包含章节讲解、练习、模拟考试和七个算法实验。">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>算法复习器 · 算法分析与设计</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/vendor/katex/katex.js"></script>
+  <script defer src="assets/math.js"></script>
+  <script defer src="content/review-data.js"></script>
+  <script defer src="content/teaching-repairs.js"></script>
+  <script defer src="content/teaching-data.js"></script>
+  <script defer src="content/crash-lessons.js"></script>
+  <script defer src="content/crash-practice.js"></script>
+  <script defer src="content/crash-variants.js"></script>
+  <script defer src="content/lab-curriculum.js"></script>
+  <script defer src="content/additional-lab-curriculum.js"></script>
+  <script defer src="assets/learning.js"></script>
+  <script defer src="assets/crash-core.js"></script>
+  <script defer src="assets/model.js"></script>
+  <script defer src="assets/lab-player.js"></script>
+  <script defer src="assets/tsp.js"></script>
+  <script defer src="assets/tsp-view.js"></script>
+  <script defer src="assets/quicksort.js"></script>
+  <script defer src="assets/knapsack.js"></script>
+  <script defer src="assets/study-algorithms.js"></script>
+  <script defer src="content/crash-templates.js"></script>
+  <script defer src="assets/crash-bank.js"></script>
+  <script defer src="assets/lab-teaching.js"></script>
+  <script defer src="assets/study-lab-steps.js"></script>
+  <script defer src="assets/lab-guide.js"></script>
+  <script defer src="assets/lab-course.js"></script>
+  <script defer src="assets/lab.js"></script>
+  <script defer src="assets/quick-lab.js"></script>
+  <script defer src="assets/knapsack-lab.js"></script>
+  <script defer src="assets/study-lab.js"></script>
+  <script defer src="assets/learning-pages.js"></script>
+  <script defer src="assets/crash-pages.js"></script>
+  <script defer src="assets/app.js"></script>
+</head>
+<body>
+  <button class="skip-link" type="button" id="skip">跳到主要内容</button>
+  <div class="app-shell">
+    <aside class="site-sidebar" id="site-sidebar" aria-label="主导航">
+      <a class="brand" href="#crash">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>算法复习器<small>算法分析与设计</small></span>
+      </a>
+      <nav class="site-nav">
+        <a href="#crash" data-nav="crash"><span class="nav-icon icon-study" aria-hidden="true"></span>开始速成</a>
+        <a href="#study" data-nav="study"><span class="nav-icon icon-study" aria-hidden="true"></span>学习中心</a>
+        <a href="#practice" data-nav="practice"><span class="nav-icon icon-exercises" aria-hidden="true"></span>速成练习题库</a>
+        <a href="#exercises" data-nav="exercises"><span class="nav-icon icon-exercises" aria-hidden="true"></span>指定习题</a>
+        <a href="#stars" data-nav="stars"><span class="nav-icon icon-stars" aria-hidden="true">☆</span>星标专项</a>
+        <a href="#review" data-nav="review"><span class="nav-icon icon-stars" aria-hidden="true">↻</span>智能复习</a>
+        <a href="#exam" data-nav="exam"><span class="nav-icon icon-exercises" aria-hidden="true"></span>模拟考试</a>
+        <a href="#stats" data-nav="stats"><span class="nav-icon icon-stats" aria-hidden="true"></span>学习统计</a>
+        <a href="#lab" data-nav="lab"><span class="nav-icon icon-lab" aria-hidden="true"></span>算法可视化</a>
+        <a href="#ref/quick" data-nav="ref"><span class="nav-icon icon-reference" aria-hidden="true"></span>复习资料</a>
+      </nav>
+      <div class="site-footer">
+        <a href="#records" data-nav="records"><span class="nav-icon icon-records" aria-hidden="true"></span>学习记录</a>
+        <div class="local-status" id="local-status"><span class="status-dot" aria-hidden="true"></span><span>本地运行</span></div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-context">
+          <button type="button" class="button button-icon menu-toggle" id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false" aria-label="打开主导航">☰</button>
+          <span class="breadcrumb" id="breadcrumb">开始速成</span>
+        </div>
+        <form class="site-search" id="search-form" role="search">
+          <label for="site-query" class="sr-only">搜索讲义和习题</label>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="site-query" type="search" placeholder="搜索知识点、公式、题号" autocomplete="off">
+          <kbd class="search-shortcut" aria-hidden="true">Ctrl K</kbd>
+          <button type="submit" class="search-submit">搜索</button>
+        </form>
+      </header>
+      <main id="content" tabindex="-1" class="main-content">
+        <p>正在读取本地复习资料…</p>
+        <noscript><p>启用 JavaScript 后即可使用复习器。</p></noscript>
+      </main>
+    </div>
+  </div>
+  <div id="notice" class="toast" role="status" hidden></div>
+  <input id="import-file" type="file" accept=".json,application/json" hidden>
+</body>
+</html>
