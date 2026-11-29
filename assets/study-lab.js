@@ -7,6 +7,7 @@
   const playerUi = globalThis.ReviewLabPlayer;
   const guideUi = globalThis.ReviewLabGuide;
   const courseUi = globalThis.ReviewLabCourse;
+  const paperLab = globalThis.ReviewPaperLab;
   const { escape } = playerUi;
   const mark = (active, dependency) => active ? ' class="state-active" aria-current="step"' : dependency ? ' class="state-dependency"' : "";
   const distance = value => value === Infinity ? "∞" : value;
@@ -106,18 +107,30 @@
           <td>${distance(value)}</td><td>${frame.settled[v] ? "已确定" : paths ? "不可达" : "待确定"}</td><td>${frame.p[v] ?? "—"}</td>
           ${paths ? `<td>${run.paths[v].join(" → ") || "—"}</td>` : ""}</tr>`));
     },
-    bagdp(run, frame) {
+    bagdp(run, frame, selected) {
       const headings = ["前几件 ＼ 容量", ...run.table[0].map((_, j) => j)];
       const rows = run.table.map((row, i) => `<tr><th scope="row">${i}</th>${row.map((value, j) => {
         const shown = i === 0 || j === 0 || (i - 1) * run.capacity + j <= frame.written;
-        const active = frame.i === i && frame.j === j;
-        const dependency = frame.i === i + 1 && (frame.j === j || frame.rest === j);
-        return `<td${mark(active, dependency)}>${shown ? value : "—"}</td>`;
+        const [r, c] = selected ?? [frame.i, frame.j];
+        const active = r === i && c === j;
+        const dependency = r === i + 1 && (c === j || (selected ? c - run.items[i].weight : frame.rest) === j);
+        return `<td${mark(active, dependency)}>${shown ? `<button type="button" class="paper-cell" data-paper-cell="${i}/${j}"
+          aria-pressed="${active}" aria-label="前 ${i} 件、容量 ${j}，价值 ${value}">${value}</button>` : "—"}</td>`;
       }).join("")}</tr>`);
+      const note = selected ? (() => {
+        const [i, j] = selected;
+        if (!i || !j) return "前零件或零容量，最大价值 0。";
+        const { weight, value } = run.items[i - 1];
+        const skip = `不装：查第 ${i - 1} 行容量 ${j}，得 ${run.table[i - 1][j]}。`;
+        const take = j < weight ? `重量 ${weight} 超过容量，装的候选无效。` :
+          `装：查第 ${i - 1} 行容量 ${j - weight} 的 ${run.table[i - 1][j - weight]}，再加价值 ${value}。`;
+        return skip + take + `取较大，得到 ${run.table[i][j]}。`;
+      })() : "点已填入的格子，查看两种选择如何计算。";
       return `<p>容量 ${run.capacity}。${frame.i !== undefined ? `第 ${frame.i} 件重量 ${run.items[frame.i - 1].weight}，价值 ${run.items[frame.i - 1].value}。` : ""}
-        ${frame.chosen ? `已回推选择 ${frame.chosen.join("、") || "无"}。` : ""}</p>` + table("价值表 optp[i][j]", headings, rows);
+        ${frame.chosen ? `已回推选择 ${frame.chosen.join("、") || "无"}。` : ""}</p>` + table("价值表 optp[i][j]", headings, rows) +
+        `<p class="paper-calculation" aria-live="polite">${escape(note)}</p>`;
     },
-    queens(run, frame) {
+    queens(run, frame, selected, index) {
       const numbers = Array.from({ length: run.n }, (_, i) => i + 1);
       const rows = numbers.map(row => `<tr><th scope="row">${row}</th>${numbers.map(col => {
         const queen = frame.columns[row - 1] === col;
@@ -128,15 +141,23 @@
         const style = current ? "state-active" : undo ? "state-dependency" : "";
         return `<td aria-label="${label}" class="${style}${conflict || (current && frame.conflict) ? " is-conflict" : ""}">${queen ? "♛" : current ? "?" : undo ? "↶" : "·"}</td>`;
       }).join("")}</tr>`);
+      const branches = run.frames.slice(Math.max(0, index - 7), index + 1).filter(row => row.kind === "try" || row.kind === "backtrack");
       return table("棋盘（行 / 列），♛ 已放，? 试放，↶ 撤销", ["行 ＼ 列", ...numbers], rows, "queen-board") +
-        `<p>当前列号前缀 ${list(frame.columns)}。累计检查 ${frame.attempts} 格。</p>`;
+        `<p>当前列号前缀 ${list(frame.columns)}。累计检查 ${frame.attempts} 格。</p>` +
+        (branches.length ? globalThis.ReviewPaperWork.table("最近展开的搜索分支", ["前缀", "候选", "处理"],
+          branches.map(row => [list(row.columns), row.kind === "backtrack" ? "撤销列 " + row.previous : "试列 " + row.col,
+            row.kind === "backtrack" ? "回退" : row.rule || "保留"])) : "");
     }
   };
 
-  function mount(root, kind) {
+  function mount(root, kind, preset) {
     const config = definitions[kind];
     const lesson = curriculum[kind];
-    const initial = solve[kind](lesson.sample);
+    const extra = Object.hasOwn(paperLab.specs, kind);
+    const prepare = extra ? (text, example) => paperLab.solve(kind, text, example) : solve[kind];
+    const initial = prepare(lesson.sample);
+    const initialInput = preset ? paperLab.serialize(preset) : lesson.sample;
+    const showInput = extra ? result => paperLab.input(result.sample) : inputView[kind];
     const workbench = `${playerUi.controls("编辑输入")}<div class="lab-grid lab-primary">
       <section class="panel lab-panel"><div class="lab-panel-heading"><h2>${config.board}</h2></div><div id="lab-board"></div></section>
       <section class="panel lab-panel"><h2>当前步骤</h2><div id="lab-step"></div>${guideUi.markup()}
@@ -144,11 +165,13 @@
       <details class="panel lab-advanced lab-code-panel"><summary>查看本步伪代码</summary><pre id="lab-code" class="lab-code" tabindex="0"></pre></details>`;
     const advanced = `<section class="panel lab-panel" id="lab-editor" tabindex="-1"><form id="lab-form">
       <label for="lab-custom"><strong>${lesson.field}</strong></label><p class="muted" id="lab-format">${lesson.format}</p>
-      <textarea id="lab-custom" rows="${kind === "dijkstra" || kind === "bagdp" ? 5 : 2}" aria-describedby="lab-format"
-        autocomplete="off" spellcheck="false" maxlength="360">${escape(lesson.sample)}</textarea>
+      <textarea id="lab-custom" rows="${extra || kind === "dijkstra" || kind === "bagdp" ? 5 : 2}" aria-describedby="lab-format"
+        autocomplete="off" spellcheck="false" maxlength="${extra || kind === "dijkstra" ? 1200 : 360}">${escape(initialInput)}</textarea>
       <div class="lab-course-actions"><button class="button button-primary" type="submit" id="lab-apply">校验并演示</button>
         <button class="button" type="button" id="lab-example">恢复入门例</button></div></form></section>`;
-    const problem = kind === "dijkstra" || kind === "bagdp" ? inputView[kind](initial) : "";
+    const first = preset ? prepare(initialInput, preset) : initial;
+    const relabel = preset && kind === "dijkstra" ? "<p>卷面按 1 起算，演示使用教材的 0 起算。演示的顶点 j 对应卷面 j+1。</p>" : "";
+    const problem = relabel + (extra || preset || kind === "dijkstra" || kind === "bagdp" ? showInput(first) : "");
     root.innerHTML = courseUi.markup(kind, workbench, advanced, problem);
 
     const find = id => root.querySelector("#lab-" + id);
@@ -158,12 +181,16 @@
     const course = courseUi.mount(root, kind, player, guide);
     const field = find("custom");
 
+    function renderBoard(index, selected) {
+      find("board").innerHTML = extra ? paperLab.board(kind, run, index, selected) : work[kind](run, run.frames[index], selected, index);
+    }
+
     function render(index) {
       const frame = run.frames[index];
       const step = config.steps(run, index);
       find("step").dataset.frameKind = frame.kind;
       find("step").innerHTML = `<p class="step-state">${escape(step.title)}</p><p>${escape(step.text)}</p>`;
-      find("board").innerHTML = work[kind](run, frame);
+      renderBoard(index);
       playerUi.codeLines(find("code"), config.code, (_, line) => step.lines.includes(line));
       const verification = find("verification");
       verification.hidden = frame.kind !== "done";
@@ -189,9 +216,10 @@
       playerUi.codeLines(find("code"), config.code, () => false);
     }
 
-    function load(next, sample) {
+    function load(next, sample, paper = false) {
       run = next;
-      course.setExample(`<p class="muted">${sample ? "入门例 · " + lesson.source + "（以辅助小例演示）" : "当前自定义输入 · 上方解说使用固定入门例。"}</p>` + inputView[kind](run));
+      course.setExample(`<p class="muted">${paper ? "来自当前习题的卷面或变式数据。" : sample ?
+        "入门例 · " + lesson.source + "（以辅助小例演示）" : "当前自定义输入 · 上方解说使用固定入门例。"}</p>` + showInput(run));
       course.setNotice(!run.verified ? "独立校验未通过。" : kind === "queens" && !run.solution ?
         `当前 ${run.n}×${run.n} 棋盘不存在合法布局，可在演示中查看哪些候选被排除。` : "", !run.verified ? "invalid" : "");
       find("teaching").hidden = false;
@@ -199,12 +227,19 @@
       course.ready();
     }
 
+    find("board").addEventListener("click", event => {
+      const button = event.target.closest("[data-paper-cell]");
+      if (!button || !run) return;
+      player.pause();
+      renderBoard(Number(find("range").value), button.dataset.paperCell.split("/").map(Number));
+      find("board").querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
     field.addEventListener("input", invalidate);
     find("form").addEventListener("submit", event => {
       event.preventDefault();
       invalidate();
       try {
-        const next = solve[kind](field.value);
+        const next = prepare(field.value);
         load(next, field.value.trim() === lesson.sample);
         course.show(4);
       } catch (error) {
@@ -218,7 +253,7 @@
       load(initial, true);
       course.show(3);
     });
-    load(initial, true);
+    load(first, !preset, Boolean(preset));
     return player.dispose;
   }
 

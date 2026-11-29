@@ -650,6 +650,44 @@ tbody tr:nth-child(even) { background: #f8f9fd; }
 .formula-card { color: #3f2e85; background: #f2eeff; border-radius: 8px; padding: .65rem; display: grid; gap: .7rem; overflow: auto; }
 
 .lab-tabs { flex-wrap: wrap; row-gap: .45rem; }
+
+.paper-links, .paper-tags, .paper-filters, .paper-row-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem .9rem;
+}
+.paper-links, .paper-filters { margin-block: .65rem 1rem; }
+.paper-filters label { flex: 1 1 10rem; min-width: 0; }
+.paper-filters select { display: block; width: 100%; margin-top: .25rem; }
+.paper-row-heading { justify-content: space-between; }
+.paper-row-heading h3 { margin: 0; }
+.paper-row-heading span { color: var(--muted); font-size: .875rem; }
+.paper-list-item, .paper-focus { padding: 1rem; }
+.paper-list-item { margin-block: .55rem; min-width: 0; }
+.paper-list-item p { margin-block: .45rem; }
+.paper-section, .paper-question-list { margin-block: 1.1rem; }
+.paper-table { margin-block: .85rem; }
+.paper-table table { min-width: 100%; }
+.paper-table :is(th,td) { vertical-align: top; }
+.paper-table caption { text-align: left; margin-bottom: .35rem; font-weight: 600; }
+.paper-task > h2, .paper-task > h3 { margin-top: 1rem; }
+.paper-task label { display: block; margin-top: .9rem; }
+.paper-task textarea { width: 100%; margin-block: .4rem; }
+.paper-task pre { overflow: auto; background: var(--wash, #f4f6f8); padding: .85rem; border-radius: .5rem; }
+.paper-solution, .topic-paper-guide { border: 1px solid var(--line); border-radius: .7rem; margin-block: 1rem; padding: .85rem; }
+.topic-paper-guide summary, .paper-solution summary { font-weight: 650; cursor: pointer; }
+.paper-solution-body ol, .paper-index-items { padding-inline-start: 1.35rem; }
+.paper-solution-body li + li { margin-top: .45rem; }
+.paper-index-items { margin-block: .3rem; min-width: 10rem; }
+.paper-focus ul { padding-inline-start: 1.2rem; margin-bottom: 0; }
+.paper-focus li + li { margin-top: .4rem; }
+.paper-focus li span { display: block; }
+.paper-cell { color: inherit; font: inherit; background: transparent; border: 1px solid var(--line); border-radius: .3rem; padding: .2rem .35rem; cursor: pointer; }
+.paper-cell[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.paper-calculation { overflow-wrap: anywhere; line-height: 1.6; }
+.paper-tree { padding-inline-start: 1.55rem; margin-block: .45rem; }
+.paper-tree ol { padding-inline-start: 1.6rem; border-inline-start: 1px solid var(--line); }
 .simulation-editor { margin-bottom: 14px; scroll-margin-top: 82px; }
 .simulation-editor:focus { outline: none; }
 .simulation-help, .simulation-caption { font-size: .88rem; }

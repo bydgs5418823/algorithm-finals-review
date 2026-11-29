@@ -47,7 +47,7 @@
       独立穷举了 ${run.brute.checked} 种访问顺序，${run.verified ? "结果一致" : "校验未通过"}。</p></details>`;
   }
 
-  function mount(root, data) {
+  function mount(root, data, preset) {
     const workbench = `${playback.controls("编辑矩阵")}
       <div class="lab-grid lab-primary">
         <section class="panel lab-panel graph-panel">
@@ -91,6 +91,7 @@
             <span id="lab-table-page"></span>
             <button type="button" class="button button-small" id="lab-table-next">下一页</button>
           </div>
+          <p class="paper-calculation" id="lab-table-explanation" aria-live="polite"></p>
         </section>
         <details class="panel lab-panel lab-code-panel">
           <summary>对应伪代码</summary>
@@ -135,17 +136,18 @@
       ${distanceTable(book, "教材 P176 四城例 · 单向道路费用")}
       <p>例如先送 3，再送 4、2，最后回 1。沿途依次付 ${cost(book[0][2])}、${cost(book[2][3])}、${cost(book[3][1])}、${cost(book[1][0])}，
       共 ${cost(book[0][2] + book[2][3] + book[3][1] + book[1][0])}。接下来看看能否少花钱。</p>`;
-    root.innerHTML = courseUi.markup("tsp", workbench, advanced, problem);
+    const examProblem = preset ? globalThis.ReviewPaperWork.input(preset) : problem;
+    root.innerHTML = courseUi.markup("tsp", workbench, advanced, examProblem);
 
     const find = id => root.querySelector("#lab-" + id);
     const canvas = find("graph");
     const ctx = canvas.getContext("2d");
     const matrixTable = find("matrix");
-    let draft = data.matrix.map(row => row.map(String));
+    let draft = (preset?.matrix ?? data.matrix).map(row => row.map(value => value === null ? "∞" : String(value)));
     let run = null;
     let previewCosts = null;
-    let start = data.start;
-    let origin = "教材 P176 样例";
+    let start = preset ? preset.start - 1 : data.start;
+    let origin = preset ? "当前题的卷面或变式数据" : "教材 P176 样例";
     let frameIndex = 0;
     let page = 0;
     let queued = 0;
@@ -247,6 +249,7 @@
       const scroll = find("table-scroll");
       const count = find("table-count");
       const pager = find("table-pages");
+      find("table-explanation").textContent = frame ? "点击已写入的费用，查看依赖与候选。" : "";
       if (!frame) {
         table.replaceChildren();
         count.textContent = "等待可用数据。";
@@ -272,7 +275,9 @@
         if (row.value === undefined && highlighted && frame.best !== undefined) value = cost(frame.best) + "（暂）";
         const next = row.value === undefined ? (highlighted ? frame.next : null) : row.next;
         return `<tr class="${highlighted ? "state-active" : dependency ? "state-dependency" : ""}">
-          <td>${row.layer}</td><td>${city(row.i)}</td><td>${setLabel(row.mask)}</td><td>${value}</td>
+          <td>${row.layer}</td><td>${city(row.i)}</td><td>${setLabel(row.mask)}</td>
+          <td>${row.value === undefined ? value : `<button type="button" class="paper-cell"
+            aria-label="${escape(stateLabel(row))}，费用 ${value}" data-tsp-cell="${escape(row.key)}">${value}</button>`}</td>
           <td>${next === null || next === undefined ? "—" : city(next)}</td></tr>`;
       }).join("") : '<tr><td colspan="5">从空集边界开始填表。</td></tr>';
       if (page !== previousPage || !frame.computed) scroll.scrollTop = 0;
@@ -573,6 +578,19 @@
     const guide = teaching.mount(root, "tsp", player.pause);
     const course = courseUi.mount(root, "tsp", player, guide);
     find("filter").addEventListener("change", () => renderTable(getFrame()));
+    find("table").addEventListener("click", event => {
+      const button = event.target.closest("[data-tsp-cell]");
+      if (!button || !run) return;
+      player.pause();
+      const row = run.rows.find(state => state.key === button.dataset.tspCell);
+      if (!row) return;
+      const update = run.frames.find(frame => frame.kind === "commit" && frame.state.key === row.key);
+      find("table-explanation").textContent = stateLabel(row) + " = " + cost(row.value) + "。" + (update ?
+        update.options.map(option => "先到 " + city(option.k) + "，边费 " + cost(option.edge) +
+          " + " + stateLabel(option.dependency) + " 的 " + cost(option.dependency.value) +
+          " = " + cost(option.total)).join("；") + "。" :
+        "没有待访城市，直接返回起点 " + city(start) + "。");
+    });
     find("table-prev").addEventListener("click", () => renderTable(getFrame(), page - 1));
     find("table-next").addEventListener("click", () => renderTable(getFrame(), page + 1));
     find("graph-mode").addEventListener("change", draw);

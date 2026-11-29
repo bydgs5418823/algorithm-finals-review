@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const limits = { merge: 10, dijkstra: 6, bagdp: 6, capacity: 12, queens: 8 };
+  const limits = { merge: 10, dijkstra: 10, bagdp: 6, capacity: 12, queens: 8 };
   const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
   function merge(input) {
@@ -47,7 +47,7 @@
   }
 
   function shortest(n, start, edges) {
-    if (!isInt(n, 1, limits.dijkstra) || !isInt(start, 0, n - 1)) throw new Error("顶点数须为 1～6，源点编号须在 0 到顶点数减一之间。");
+    if (!isInt(n, 1, limits.dijkstra) || !isInt(start, 0, n - 1)) throw new Error("顶点数须为 1～10，源点编号须在 0 到顶点数减一之间。");
     const outgoing = Array.from({ length: n }, () => []);
     const keys = new Set();
     for (const { from, to, weight } of edges) {

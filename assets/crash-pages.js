@@ -43,6 +43,7 @@
             <a class="button button-light" id="crash-start" href="${target ? course(next) : "#crash/summary"}">
               ${!target ? "查看速成总结" : !last && next === curriculum.order[0] ? "开始第一课" : "继续学习"}</a>
             <a class="button button-hero-outline" href="#study">完整章节与讲义</a>
+            <a class="button button-hero-outline" href="#papers">历年真题</a>
           </div>
         </div>
         <aside class="hero-progress" aria-label="速成学习进度">
@@ -53,7 +54,7 @@
       </section>
       <section class="crash-roadmap" aria-labelledby="crash-roadmap-title">
         <div class="section-heading"><div><h2 id="crash-roadmap-title">学习路线</h2>
-        <p class="muted">先打基础，再学星标和指定题的方法。时长为估计，已学习的课会在推荐中跳过。</p></div>
+        <p class="muted">先打基础，再练分治、图算法、动态规划和回溯的卷面过程。星标仍按老师要求学习。时长为估计，已学习的课会在推荐中跳过。</p></div>
         <a class="button" href="#practice">速成练习题库</a></div>
         ${curriculum.units.map(unit => {
           const done = unit.topics.filter(id => learned.has(id)).length;

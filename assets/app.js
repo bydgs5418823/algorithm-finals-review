@@ -26,14 +26,14 @@
   const menuButton = document.querySelector("#menu-toggle");
   const views = {
     crash: "开始速成", practice: "速成练习题库",
-    study: "学习中心", exercises: "指定习题", stars: "星标专项", lab: "算法可视化",
+    study: "学习中心", exercises: "指定习题", papers: "历年真题", stars: "星标专项", lab: "算法可视化",
     review: "智能复习", exam: "模拟考试", stats: "学习统计", ref: "复习资料",
     records: "学习记录", search: "搜索", missing: "页面未找到"
   };
   const labs = {
     tsp: {
       title: "四星货郎担", subtitle: "集合动态规划 · 教材 §6.1.2", action: "打开货郎担实验",
-      mount: element => globalThis.ReviewLab.mount(element, db.tsp)
+      mount: (element, topic, sample) => globalThis.ReviewLab.mount(element, db.tsp, sample)
     },
     quicksort: {
       title: "快速排序", subtitle: "平衡与单边划分 · 教材算法 4.11 / 4.12", action: "打开快速排序演示",
@@ -47,7 +47,7 @@
   for (const kind of Object.keys(globalThis.ReviewStudyLabSteps)) {
     const { name, source, prerequisites } = globalThis.ReviewLabCurriculum[kind];
     labs[kind] = { title: name, subtitle: source, action: "打开" + name + "实验", prerequisites,
-      mount: element => globalThis.ReviewStudyLab.mount(element, kind) };
+      mount: (element, topic, sample) => globalThis.ReviewStudyLab.mount(element, kind, sample) };
   }
   const numbers = ["①", "②", "③", "④"];
   const state = { onlyUnmastered: false, chapterFilter: 0, searchType: "all", revealed: false, hints: false, lessonMode: "plain" };
@@ -347,6 +347,7 @@
         </div>
         ${warning(topic.issues)}
         ${topicArticle(topic)}
+        ${paperPages.teaching(topic)}
         ${lessonActions(topic, completed, flow)}
       </section>
     </div>`;
@@ -524,7 +525,8 @@ ${escape(attempt.reasoning)}</textarea>
           '<p class="muted">在讲义中标记「待复习」后即可在这里打开。</p>'}</section>
         <section class="panel records-list"><h2>错题本 <small>${mistakes.length}</small></h2>
         ${mistakes.map(item => `<a href="${exerciseHref(item.id, true)}"><span>${item.id}</span>${escape(item.title)}</a>`).join("") ||
-          '<p class="muted">自评为「不会」或「部分掌握」的题会自动加入。</p>'}</section>
+          '<p class="muted">自评为「不会」或「部分掌握」的题会自动加入。</p>'}
+        <a href="#papers/mistakes">打开真题错题</a></section>
       </div>` + learningPages.archives();
   }
 
@@ -537,9 +539,11 @@ ${escape(attempt.reasoning)}</textarea>
     const path = item.prerequisites?.length ? `<nav class="lab-study-path" aria-label="本实验关联课程">
       <span>前置知识 ${item.prerequisites.map(id => `<a href="${studyHref(id)}">${escape(db.topicById[id].title)}</a>`).join(" · ")}</span>
       <a href="#practice/${topic.id}">练习本算法</a><a href="#crash">返回速成路线</a></nav>` : "";
+    const returnHref = route.paperQuestion ? "#papers/" + route.paperQuestion.id :
+      route.returnStudy?.href || studyHref(returnTopic, route.studyMode);
     return `<nav class="tab-links lab-tabs" aria-label="选择算法实验">${options}</nav>` +
       header(item.title, item.subtitle, `<a class="button" id="lab-return-topic"
-        href="${escape(route.returnStudy?.href || studyHref(returnTopic, route.studyMode))}">${route.from ? "回到原课" : "回看讲义"}</a>`) +
+        href="${escape(returnHref)}">${route.paperQuestion ? "回到原题" : route.from ? "回到原课" : "回看讲义"}</a>`) +
       path + warning([...new Set(topic.issues.concat(db.topicById[returnTopic].issues))]) + '<div id="lab"></div>';
   }
 
@@ -554,9 +558,9 @@ ${escape(attempt.reasoning)}</textarea>
     const openManagement = container.querySelector("#lesson-management[open]") ? activeItem : null;
     activeItem = null;
     const page = {
-      crash: route.summary ? crashPages.summary : crashPages.home, practice: () => crashPages.bankPage(route),
+      crash: route.summary ? crashPages.summary : () => crashPages.home() + paperPages.focusList(), practice: () => crashPages.bankPage(route),
       study: () => route.chapter || route.item ? studyReader() : overview(),
-      exercises: practice, stars, search: searchPage, ref: reference, records, lab,
+      exercises: practice, papers: () => paperPages.page(route), stars, search: searchPage, ref: reference, records, lab,
       review: () => learningPages.reviewPage(route), exam: () => learningPages.examPage(route), stats: learningPages.statsPage,
       missing: () => header("页面未找到") + empty("链接无法定位", "请从章节入口重新选择。", "#study", "返回学习中心")
     };
@@ -570,7 +574,7 @@ ${escape(attempt.reasoning)}</textarea>
     if (draft) draft.value = store.get("exercises", activeItem.id).draft;
     if (route.view === "exam") learningPages.syncSetup();
     if (route.view === "lab") {
-      stopLab = labs[route.lab].mount(container.querySelector("#lab"), db.topicById[model.LAB_TOPICS[route.lab]]);
+      stopLab = labs[route.lab].mount(container.querySelector("#lab"), db.topicById[model.LAB_TOPICS[route.lab]], route.sample);
     }
     globalThis.ReviewMath.render(container);
     openSourceLinksInNewTab(container);
@@ -656,6 +660,7 @@ ${escape(attempt.reasoning)}</textarea>
   const crashPages = globalThis.ReviewCrashPages.create({
     db, store, root: container, escape, rich: lessonText, header, badge, warning, render, storageLabel, labLink
   });
+  const paperPages = globalThis.ReviewPaperPages.create({ db, store, root: container, header, go, render, storageLabel, labLink });
 
   function tickExams() {
     const running = Object.values(store.learning().exams).some(exam => exam.submittedAt === null);
@@ -669,7 +674,7 @@ ${escape(attempt.reasoning)}</textarea>
   container.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (learningPages.click(button, route)) return;
+    if (learningPages.click(button, route) || paperPages.click(button, route)) return;
     if (crashPages.click(button)) return;
     if (route.view === "study" && button.dataset.crashLesson) {
       if (button.dataset.crashLesson === "skip") {
@@ -723,6 +728,7 @@ ${escape(attempt.reasoning)}</textarea>
 
   container.addEventListener("change", event => {
     const field = event.target;
+    if (route.view === "papers" && paperPages.change(field, route)) return;
     if (field.id === "exam-chapter" || field.name === "exam-type") {
       learningPages.syncSetup();
     } else if (field.id === "study-chapter") {
@@ -746,7 +752,7 @@ ${escape(attempt.reasoning)}</textarea>
 
   container.addEventListener("input", event => {
     const field = event.target;
-    if (learningPages.input(field, route) || crashPages.input(field)) return;
+    if (learningPages.input(field, route) || crashPages.input(field) || paperPages.input(field, route)) return;
     if (!activeItem) return;
     if (field.id === "exercise-draft") {
       store.update("exercises", activeItem.id, { draft: field.value });

@@ -4,13 +4,17 @@
   const node = typeof module === "object" && module.exports;
   const learning = node ? require("./learning.js") : globalThis.ReviewLearning;
   const crash = node ? require("./crash-core.js") : globalThis.ReviewCrashCore;
+  const past = node ? require("../content/past-papers.js") : globalThis.ReviewPastPapers;
   const LEGACY_STORAGE_KEY = "algorithm-review.progress.v1";
   const PREVIOUS_STORAGE_KEY = "algorithm-review.progress.v2";
   const STORAGE_KEY = "algorithm-review.progress.v3";
   const FORMAT = "algorithm-review-progress";
   const LAB_TOPICS = { tsp: "K06-01", quicksort: "K04-10", knapsack: "K07-09",
-    merge: "K04-08", dijkstra: "K05-05", bagdp: "K06-05", queens: "K07-03" };
-  const RELATED_LAB_TOPICS = { dijkstra: ["K05-04"], bagdp: ["K06-06"] };
+    merge: "K04-08", dijkstra: "K05-05", bagdp: "K06-05", queens: "K07-03",
+    prim: "K05-08", kruskal: "K05-07", huffman: "K05-09", allocation: "K06-03",
+    multistage: "K06-02", coloring: "K07-04", hamilton: "K07-07", extrema: "K04-07" };
+  const RELATED_LAB_TOPICS = { dijkstra: ["K05-04"], bagdp: ["K06-06"], allocation: ["K06-04"],
+    coloring: ["K07-05", "K07-06"], hamilton: ["K07-08"], merge: ["K02-03", "K04-09"] };
   const labsForTopic = id => Object.keys(LAB_TOPICS).filter(key => LAB_TOPICS[key] === id || RELATED_LAB_TOPICS[key]?.includes(id));
   const studyModes = ["chapter", "crash"];
   const studyHref = (id, mode) => "#study/" + id + (mode === "crash" ? "/crash" : "");
@@ -20,7 +24,8 @@
     stars: { new: "未自评", review: "不会", partial: "部分掌握", mastered: "已掌握" }
   };
   const groups = Object.keys(STATUS);
-  const draftFields = { topics: [], exercises: ["draft"], stars: ["blanks", "reasoning"] };
+  const draftFields = { topics: [], exercises: ["draft"], stars: ["blanks", "reasoning"], papers: ["draft"] };
+  const paperLevels = ["new", "review", "partial", "mastered"];
   const isRecord = obj => obj && typeof obj === "object" && !Array.isArray(obj);
 
   function catalog(data) {
@@ -33,7 +38,9 @@
       exerciseById: index(data.exercises),
       starById: index(data.stars),
       referenceById: index(data.references),
-      issueById: index(data.issues)
+      issueById: index(data.issues),
+      paperById: index(past.papers),
+      paperQuestionById: index([...past.questions, ...past.variants])
     };
     db.tasks = learning.tasksFor(db);
     db.taskByKey = Object.fromEntries(db.tasks.map(task => [task.key, task]));
@@ -74,6 +81,12 @@
       if (Object.hasOwn(db.exerciseById, selection)) {
         return { view, mistakeMode, item: db.exerciseById[selection], reveal, reviewing: !mistakeMode && tail === "review" };
       }
+    } else if (view === "papers" && !last) {
+      if (!tail && (!id || ["mistakes", "variants", "index"].includes(id))) return { view, filter: id };
+      if (!tail && Object.hasOwn(db.paperById, id)) return { view, paper: db.paperById[id] };
+      if (Object.hasOwn(db.paperById, id) && Object.hasOwn(db.topicById, tail)) return { view, paper: db.paperById[id], topic: db.topicById[tail] };
+      if (!tail && Object.hasOwn(db.paperQuestionById, id)) return { view, question: db.paperQuestionById[id] };
+      if (id === "topic" && Object.hasOwn(db.topicById, tail)) return { view, topic: db.topicById[tail] };
     } else if (view === "stars") {
       if (!id) return { view };
       if (Object.hasOwn(db.starById, id)) return { view, item: db.starById[id], reviewing: tail === "review" };
@@ -91,6 +104,14 @@
       if (Object.hasOwn(db.referenceById, name)) return { view, item: db.referenceById[name], anchor: tail };
     } else if (view === "lab") {
       const lab = id || "tsp";
+      if (tail === "paper" && Object.hasOwn(LAB_TOPICS, lab) && Object.hasOwn(db.paperQuestionById, last)) {
+        const question = db.paperQuestionById[last];
+        const example = past.cases[question.case || question.relatedCase];
+        const kind = question.relatedCase ? "multistage" : example?.kind;
+        if (lab === kind) {
+          return { view, lab, paperQuestion: question, sample: { ...example, kind } };
+        }
+      }
       if ((!last || last === "crash") && Object.hasOwn(LAB_TOPICS, lab)) {
         if (!tail && !last) return { view, lab };
         if (db.topicById[tail] && labsForTopic(tail).includes(lab)) {
@@ -159,12 +180,12 @@
 
   function blankProgress() {
     return { format: FORMAT, version: 3, topics: {}, exercises: {}, stars: {}, lastTopic: null,
-      study: { visits: {}, positions: {} }, learning: learning.blank(), crash: crash.blank() };
+      study: { visits: {}, positions: {} }, learning: learning.blank(), crash: crash.blank(), papers: {} };
   }
 
   function defaultEntry(group) {
     const base = { level: "new", updatedAt: 0, ratingAt: 0 };
-    if (group === "exercises") return { ...base, draft: "", draftAt: 0 };
+    if (group === "exercises" || group === "papers") return { ...base, draft: "", draftAt: 0 };
     if (group === "stars") return { ...base, blanks: [], blanksAt: 0, reasoning: "", reasoningAt: 0 };
     return base;
   }
@@ -173,7 +194,8 @@
   const hasDraft = value => typeof value === "string" ? value.length > 0 : value.some(text => text.length > 0);
 
   function cleanEntry(group, entry, name, db) {
-    if (!isRecord(entry) || !Object.hasOwn(STATUS[group], entry.level) || !validTime(entry.updatedAt)) {
+    if (!isRecord(entry) || !(group === "papers" ? paperLevels.includes(entry.level) : Object.hasOwn(STATUS[group], entry.level)) ||
+        !validTime(entry.updatedAt)) {
       throw new Error("记录状态无效：" + name);
     }
     const clean = {
@@ -185,8 +207,8 @@
       if (!validTime(completedAt) || completedAt > clean.updatedAt) throw new Error("完成时间无效：" + name);
       if (completedAt) clean.completedAt = completedAt;
     }
-    if (group === "exercises") {
-      if (typeof entry.draft !== "string") throw new Error("作答内容无效：" + name);
+    if (group === "exercises" || group === "papers") {
+      if (typeof entry.draft !== "string" || (group === "papers" && entry.draft.length > 6000)) throw new Error("作答内容无效：" + name);
       clean.draft = entry.draft;
     }
     if (group === "stars") {
@@ -265,6 +287,13 @@
       const course = crash.clean(input.crash, db);
       data.crash = course.data;
       skipped += course.skipped;
+      if (input.papers !== undefined) {
+        if (!isRecord(input.papers)) throw new Error("真题作答记录格式无效。");
+        for (const [id, entry] of Object.entries(input.papers)) {
+          if (!Object.hasOwn(db.paperQuestionById, id)) { skipped++; continue; }
+          data.papers[id] = cleanEntry("papers", entry, id, db);
+        }
+      }
     }
     return { data, skipped };
   }
@@ -308,10 +337,10 @@
       learning.checkExamMatches(data.learning, incoming.learning);
       const archiveCount = data.learning.archives.length;
       let merged = 0;
-      for (const group of groups) {
+      for (const group of [...groups, "papers"]) {
         for (const [id, entry] of Object.entries(incoming[group])) {
           const old = data[group][id];
-          const next = old ? mergeEntry(group, id, old, entry, keepArchives) : entry;
+          const next = old ? mergeEntry(group, id, old, entry, keepArchives && group !== "papers") : entry;
           if (!old || Object.keys(next).some(field => next[field] !== old[field])) {
             data[group][id] = next;
             merged++;
@@ -383,6 +412,17 @@
     function update(group, id, patch, source = "practice") {
       refreshStored();
       applyUpdate(group, id, patch, source, clock());
+      return persist();
+    }
+
+    function updatePaper(id, field, value) {
+      if (!Object.hasOwn(db.paperQuestionById, id) || !["draft", "level"].includes(field)) throw new Error("真题记录无效。");
+      refreshStored();
+      const previous = get("papers", id);
+      if (previous[field] === value) return persistent;
+      const updatedAt = Math.max(clock(), previous.updatedAt + 1);
+      const revision = field === "draft" ? "draftAt" : "ratingAt";
+      data.papers[id] = cleanEntry("papers", { ...previous, [field]: value, [revision]: updatedAt, updatedAt }, id, db);
       return persist();
     }
 
@@ -550,7 +590,7 @@
     }
 
     return {
-      get, update, visit, importJson, sync, chooseReview, setGoal, getExam, startExam, saveExamAnswer, submitExam, gradeExam,
+      get, update, updatePaper, visit, importJson, sync, chooseReview, setGoal, getExam, startExam, saveExamAnswer, submitExam, gradeExam,
       completeTopic, completeLesson, recordPractice, skipLessonReview, savePracticeDraft,
       learning: () => data.learning,
       crash: () => data.crash,
